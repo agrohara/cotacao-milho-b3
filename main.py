@@ -252,6 +252,29 @@ def buscar_dolar():
     return dolar
 
 
+def montar_linha_dolar_sozinho(dolar):
+    """
+    Monta uma linha da aba "cotacoes" só com o dólar, usada quando milho B3
+    e soja Chicago não puderam ser coletados (fonte bloqueada), para o
+    dólar não deixar de ser registrado no dia.
+    """
+
+    data_cotacao = datetime.now().strftime("%d/%m/%Y")
+
+    return {
+        "data_coleta": data_hora_coleta(),
+        "data_cotacao": data_cotacao,
+        "grao": "DOLAR",
+        "contrato_mes": None,
+        "fechamento_rs_sc_60kg": None,
+        "fechamento_usd_bushel": None,
+        "dolar": dolar,
+        "fonte": "Banco Central do Brasil (PTAX)",
+        "url": URL_BCB_DOLAR,
+        "chave": f"DOLAR_BCB_{data_cotacao}",
+    }
+
+
 # ============================================================
 # NOTÍCIAS AGRÍCOLAS - MILHO B3 / SOJA CHICAGO
 # ============================================================
@@ -872,6 +895,14 @@ def main():
         print(f"AVISO: falha ao buscar cotações de soja Chicago: {erro}")
 
     linhas_cotacoes = linhas_milho_b3 + linhas_soja_chicago
+
+    if not linhas_cotacoes and dolar is not None:
+        # Milho B3 e soja Chicago seguem bloqueados (HTTP 403) na fonte
+        # Notícias Agrícolas, mas o dólar foi obtido normalmente (API do
+        # BCB). Sem isso, o dólar coletado hoje seria descartado, porque
+        # antes só era gravado junto de uma linha de milho/soja.
+        linhas_cotacoes = [montar_linha_dolar_sozinho(dolar)]
+        print("AVISO: milho B3/soja Chicago indisponíveis - gravando o dólar isoladamente na aba cotacoes.")
 
     print(f"Total de linhas Notícias Agrícolas: {len(linhas_cotacoes)}")
 
